@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Penguin Pile</title>
+<style>
+  :root{
+    --bg:#2a1732;
+    --panel:#fff6ef;
+    --ink:#3b2442;
+    --accent:#e95f8c;
+    --accent2:#f3b64a;
+    --cream:#fff2cf;
+    --shadow:rgba(26,10,34,.28);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{
+    font-family:Inter,Segoe UI,Arial,sans-serif;
+    background:
+      radial-gradient(circle at 15% 15%, rgba(255,190,212,.22), transparent 28%),
+      radial-gradient(circle at 85% 20%, rgba(255,221,145,.18), transparent 24%),
+      linear-gradient(160deg,#24122d,#432248 55%,#2a1732);
+    color:white;
+    display:grid;
+    place-items:center;
+    overflow:hidden;
+  }
+  .app{
+    width:min(1180px,96vw);
+    height:min(760px,96vh);
+    display:grid;
+    grid-template-columns: 1fr 320px;
+    gap:24px;
+  }
+  .game-shell{
+    min-width:0;
+    position:relative;
+    border-radius:28px;
+    padding:18px;
+    background:rgba(255,255,255,.08);
+    box-shadow:0 26px 70px var(--shadow), inset 0 1px 0 rgba(255,255,255,.14);
+    backdrop-filter:blur(10px);
+  }
+  .game-header{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:16px;
+    padding:2px 8px 14px;
+  }
+  h1{
+    margin:0;
+    font-size:clamp(28px,4vw,46px);
+    letter-spacing:-1.5px;
+  }
+  .tag{
+    color:#ffe9a7;
+    font-size:14px;
+  }
+  .canvas-wrap{
+    height:calc(100% - 62px);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  canvas{
+    height:100%;
+    max-height:640px;
+    width:auto;
+    max-width:100%;
+    aspect-ratio:10/18;
+    border-radius:20px;
+    background:#fff9f5;
+    border:7px solid #f4cda9;
+    box-shadow:
+      inset 0 0 0 2px rgba(80,40,70,.10),
+      0 12px 30px rgba(10,0,20,.3);
+  }
+  .side{
+    background:var(--panel);
+    color:var(--ink);
+    border-radius:28px;
+    padding:22px;
+    box-shadow:0 26px 70px var(--shadow);
+    overflow:auto;
+  }
+  .bakery-sign{
+    text-align:center;
+    background:#ffe0e8;
+    border:2px dashed #e786a2;
+    border-radius:18px;
+    padding:14px 10px;
+    margin-bottom:16px;
+  }
+  .bakery-sign .big{
+    display:block;
+    font-size:23px;
+    font-weight:900;
+  }
+  .stats{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:10px;
+    margin:16px 0;
+  }
+  .stat{
+    background:white;
+    border-radius:16px;
+    padding:12px;
+    box-shadow:0 5px 14px rgba(61,32,65,.08);
+  }
+  .stat span{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#8b718c}
+  .stat strong{font-size:24px}
+  .next-box{
+    background:white;
+    border-radius:18px;
+    padding:14px;
+    margin:14px 0;
+  }
+  .next-box h3{margin:0 0 8px;font-size:14px;text-transform:uppercase;letter-spacing:.08em;color:#8b718c}
+  #next{
+    width:100%;
+    height:110px;
+    background:#fffaf7;
+    border-radius:12px;
+    border:1px solid #f2dfd6;
+  }
+  .controls{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:8px;
+    margin-top:14px;
+  }
+  button{
+    border:0;
+    border-radius:14px;
+    padding:12px 10px;
+    font-weight:800;
+    background:#f4dce7;
+    color:var(--ink);
+    cursor:pointer;
+    transition:.15s ease;
+    box-shadow:0 4px 0 #cdaab9;
+  }
+  button:hover{transform:translateY(-1px)}
+  button:disabled{opacity:.55;cursor:default;box-shadow:none;transform:none}
+  button:active{transform:translateY(2px);box-shadow:0 2px 0 #cdaab9}
+  .wide{grid-column:span 3;background:var(--accent);color:white;box-shadow:0 4px 0 #b94169}
+  .help{
+    font-size:12px;
+    color:#7e687e;
+    line-height:1.5;
+    margin-top:14px;
+  }
+  .overlay{
+    position:absolute;
+    inset:18px;
+    border-radius:22px;
+    background:rgba(34,15,40,.82);
+    display:none;
+    align-items:center;
+    justify-content:center;
+    text-align:center;
+    z-index:5;
+    backdrop-filter:blur(6px);
+  }
+  .overlay.show{display:flex}
+  .modal{
+    padding:30px;
+    max-width:420px;
+  }
+  .modal h2{font-size:42px;margin:0 0 8px}
+  .modal p{color:#f8dfe7}
+  .modal button{background:#ffd36d;color:#5b3540;box-shadow:0 4px 0 #b98a31;padding:13px 20px}
+  .badge{
+    display:inline-block;
+    padding:6px 10px;
+    border-radius:999px;
+    background:#fff0bd;
+    color:#745620;
+    font-size:12px;
+    font-weight:800;
+    margin-top:5px;
+  }
+  @media(max-width:800px){
+    body{overflow:auto;display:block;padding:10px}
+    .app{
+      width:100%;
+      height:auto;
+      grid-template-columns:1fr;
+    }
+    .game-shell{height:72vh;min-height:560px}
+    .side{margin-bottom:12px}
+  }
+body{background:radial-gradient(ellipse at 25% 15%,#b9e1f6,transparent 55%),linear-gradient(155deg,#426b91,#17374f);}.side{background:#eff8ff;color:#203d55}.bakery-sign{background:#d9efff;border-color:#83b6d5}.tag{color:#e1f5ff}canvas{border-color:#b4d9ee;background:#eef9ff}.stat,.next-box{background:#fff}.stat span,.next-box h3,.help{color:#496b85}button{background:#d4eafa;color:#24465f;box-shadow:0 4px 0 #8eb5d0}.wide{background:#2476a7;box-shadow:0 4px 0 #19567b}.badge{background:#e1f5ff;color:#285b7c}.overlay{background:rgba(20,48,72,.88)}#next{background:#e9f6ff;border-color:#c5dfef}.modal button{background:#c7edff;color:#17374f;box-shadow:0 4px 0 #78a9c7}
+/* Keep the header visible and allow the full playing field to scroll. */
+.app { grid-template-rows: minmax(0, 1fr); }
+.game-shell { min-height:0; display:flex; flex-direction:column; }
+.game-header { flex-shrink:0; }
+.canvas-wrap { height:auto; flex:1; min-height:0; display:block; overflow-y:scroll; overflow-x:hidden; scrollbar-gutter:stable; scrollbar-color:#83b6d5 #e1f5ff; padding:4px 8px 12px; }
+#game { display:block; width:393.3px; max-width:95%; height:auto; border-width:6.65px; max-height:none; aspect-ratio:auto; margin:0 auto; }
+.canvas-wrap::-webkit-scrollbar { width:14px; }
+.canvas-wrap::-webkit-scrollbar-track { background:#e1f5ff; border-radius:8px; }
+.canvas-wrap::-webkit-scrollbar-thumb { background:#83b6d5; border:3px solid #e1f5ff; border-radius:8px; }
+@media(max-width:800px){ .app { grid-template-rows:auto auto; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <section class="game-shell">
+    <div class="game-header">
+      <div>
+        <div class="tag">Move with the mouse. Click to rotate. Press Space to drop.</div>
+      </div>
+      <div class="badge">Winter stacking puzzle</div>
+    </div>
+    <div class="canvas-wrap">
+      <canvas id="game" width="400" height="720"></canvas>
+    </div>
+    <div id="overlay" class="overlay">
+      <div class="modal">
+        <h2 id="overlayTitle">Penguin Pile</h2>
+        <p id="overlayText">Stack holiday characters to complete and clear full rows.</p>
+        <button id="overlayBtn">Start Playing</button>
+      </div>
+    </div>
+  </section>
+
+  <aside class="side">
+    <div class="bakery-sign">
+      <span class="big">Snowy Penguin Park</span>
+      <span>A snowy stacking challenge</span>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><span>Score</span><strong id="score">0</strong></div>
+      <div class="stat"><span>Rows Cleared</span><strong id="lines">0</strong></div>
+      <div class="stat"><span>Level</span><strong id="level">1</strong></div>
+      <div class="stat"><span>Best</span><strong id="best">0</strong></div>
+    </div>
+
+    <div class="next-box">
+      <h3>Next holiday group</h3>
+      <canvas id="next" width="260" height="110"></canvas>
+    </div>
+
+    <div class="controls">
+      <button id="left">◀ Left</button>
+      <button id="rotate">↻ Rotate</button>
+      <button id="right">Right ▶</button>
+      <button id="down" disabled>Mouse Mode</button>
+      <button id="drop">Space = Drop</button>
+      <button id="pause">Ⅱ Pause</button>
+      <button class="wide" id="restart">New Snow Day</button>
+    </div>
+
+    <div style="margin-top:14px;padding:12px;background:#ffffffb8;border-radius:14px;color:#24445e">
+<strong>♫ Christmas radio</strong><div id="songName" aria-live="polite" style="font-size:13px;margin:6px 0">Ready to play</div>
+<button id="musicToggle" type="button">Music: On</button> <button id="musicNext" type="button">Next song</button>
+<label style="display:block;margin-top:10px">Volume <input id="musicVolume" type="range" min="0" max="100" value="35" style="width:100%"></label></div>
+<div class="help">
+      <b>Mouse:</b> Move left/right over the game board to position the characters. Click the board to rotate it.<br><b>Drop:</b> Press <b>Space</b> to place the characters instantly. The piece will not fall until you drop it. Arrow keys remain available as a fallback; P pauses.<br><br>Penguins, snowmen, Santa Claus and Jack Skellington alternate in different-sized formations.
+    </div>
+  </aside>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const nextCanvas = document.getElementById('next');
+  const nctx = nextCanvas.getContext('2d');
+
+  const COLS = 10, ROWS = 18, CELL = 40;
+  const board = Array.from({length: ROWS}, () => Array(COLS).fill(null));
+
+  const palettes = ['#e54c61','#368ac1','#42a88c','#9368c4','#e8a338','#ed78a8'].map((frosting,i)=>({cake:['#20374b','#263e53','#384c5c'][i%3],frosting}));
+
+  const pieces = [
+    [[1]],
+    [[1,1,1,1]],                       // long layer
+    [[1,1],[1,1]],                     // square cake
+    [[1,1,1],[0,1,0]],                 // T slice
+    [[1,0],[1,0],[1,1]],               // L slice
+    [[0,1],[0,1],[1,1]],               // J slice
+    [[0,1,1],[1,1,0]],                 // zig
+    [[1,1,0],[0,1,1]],                 // zag
+    [[1,1,1]],                          // small bar
+    [[1,1]],                            // mini bar
+    [[1],[1],[1]],                      // skinny slice
+    [[1,1],[1,0]],                      // corner wedge
+    [[1,1,1],[1,0,1]]                  // big U cake
+  ];
+
+  let current, nextPiece, score=0, lines=0, level=1, dropCounter=0, lastTime=0;
+  let mouseActive = false;
+  let running=false, paused=false, gameOver=false;
+  let best = Number(localStorage.getItem('penguinPileBest') || 0);
+  document.getElementById('best').textContent = best;
+
+
+  // Original synthesized arrangements of traditional public-domain melodies.
+  const songs=[
+    {name:'Jingle Bells',beat:.36,notes:'E4 E4 E4:2 E4 E4 E4:2 E4 G4 C4 D4 E4:4 F4 F4 F4 F4 F4 E4 E4 E4 E4 D4 D4 E4 D4:2 G4:2 E4 E4 E4:2 E4 E4 E4:2 E4 G4 C4 D4 E4:4 F4 F4 F4 F4 F4 E4 E4 E4 G4 G4 F4 D4 C4:4'},
+    {name:'Deck the Halls',beat:.40,notes:'G4:1.5 F4:.5 E4 D4 C4 D4 E4 C4 D4:.5 E4:.5 F4:.5 D4:.5 E4:1.5 D4:.5 C4 B3 C4:2 G4:1.5 F4:.5 E4 D4 C4 D4 E4 C4 D4:.5 E4:.5 F4:.5 D4:.5 E4:1.5 D4:.5 C4 B3 C4:2 D4:1.5 E4:.5 F4 D4 E4:1.5 F4:.5 G4 D4 E4:.5 F4:.5 G4:.5 A4:.5 B4:.5 C5:.5 D5:.5 B4:.5 C5:2 G4:1.5 F4:.5 E4 D4 C4 D4 E4 C4 A4:.5 A4:.5 A4:.5 A4:.5 G4:1.5 F4:.5 E4 D4 C4:2'},
+    {name:'We Wish You a Merry Christmas',beat:.40,notes:'G4 C5 C5 D5 C5 B4 A4:2 A4 A4 D5 D5 E5 D5 C5 B4:2 G4 G4 E5 E5 F5 E5 D5 C5:2 A4 G4 G4 A4 D5 B4 C5:3 G4 C5:2 C5 C5 B4:2 B4 C5 B4 A4 G4:2 D5 E5 D5 C5 G5 G4 G4 A4 D5 B4 C5:3'}
+  ];
+  let audio=null, master=null, musicOn=true, songIndex=0, noteIndex=0, musicTimer=null, voices=[];
+  const songLabel=document.getElementById('songName');
+  function stopMusic(){clearTimeout(musicTimer);musicTimer=null;for(const o of voices){try{o.stop()}catch(e){}}voices=[];}
+  function tone(note,duration){
+    const m=/^([A-G])([0-9])$/.exec(note);if(!m)return;
+    const midi=12*(Number(m[2])+1)+({C:0,D:2,E:4,F:5,G:7,A:9,B:11}[m[1]]);
+    const f=440*Math.pow(2,(midi-69)/12), t=audio.currentTime;
+    for(const [ratio,amp] of [[1,.24],[2,.065],[3,.018]]){
+      const o=audio.createOscillator(),g=audio.createGain();o.type='sine';o.frequency.value=f*ratio;
+      g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(amp,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+duration+.12);
+      o.connect(g);g.connect(master);voices.push(o);o.onended=()=>{voices=voices.filter(v=>v!==o);o.disconnect();g.disconnect()};o.start(t);o.stop(t+duration+.14);
+    }
+  }
+  function playNote(){
+    if(!running||paused||gameOver||!musicOn)return;
+    const song=songs[songIndex], notes=song.notes.split(' ');songLabel.textContent='Now playing: '+song.name;
+    if(noteIndex>=notes.length){noteIndex=0;songIndex=(songIndex+1)%songs.length;musicTimer=setTimeout(playNote,900);return;}
+    const [n,d]=notes[noteIndex++].split(':');const duration=song.beat*Number(d||1);tone(n,duration*.9);musicTimer=setTimeout(playNote,duration*1000);
+  }
+  function startMusic(){
+    stopMusic();if(!musicOn||!running||paused||gameOver)return;
+    try{if(!audio){audio=new (window.AudioContext||window.webkitAudioContext)();master=audio.createGain();master.gain.value=Number(document.getElementById('musicVolume').value)/100;master.connect(audio.destination);}audio.resume().then(()=>{if(musicTimer===null&&running&&!paused&&!gameOver&&musicOn)playNote()}).catch(()=>{songLabel.textContent='Audio unavailable';});}catch(e){songLabel.textContent='Audio unavailable';}
+  }
+  document.getElementById('musicToggle').onclick=()=>{musicOn=!musicOn;document.getElementById('musicToggle').textContent='Music: '+(musicOn?'On':'Off');if(musicOn)startMusic();else{stopMusic();songLabel.textContent='Music off';}};
+  document.getElementById('musicNext').onclick=()=>{songIndex=(songIndex+1)%songs.length;noteIndex=0;songLabel.textContent=songs[songIndex].name;startMusic();};
+  document.getElementById('musicVolume').oninput=e=>{if(master)master.gain.value=Number(e.target.value)/100;};
+
+  function rand(arr){ return arr[(Math.random()*arr.length)|0]; }
+  function cloneMatrix(m){ return m.map(r=>r.slice()); }
+
+  const characters = ["penguin","snowman","santa","jack"];
+  let characterIndex=0;
+  function newPiece(){
+    const matrix = cloneMatrix(rand(pieces));
+    return {
+      matrix,
+      x: Math.floor(COLS/2) - Math.ceil(matrix[0].length/2),
+      y: 0,
+      palette: {...rand(palettes), character: characters[characterIndex++ % characters.length]}
+    };
+  }
+
+  function reset(){
+    for (let y=0;y<ROWS;y++) for(let x=0;x<COLS;x++) board[y][x]=null;
+    score=0; lines=0; level=1; dropCounter=0; gameOver=false; paused=false;
+    characterIndex=0;
+    nextPiece = newPiece();
+    spawn();
+    updateUI();
+    hideOverlay();
+    running=true;
+    songIndex=0;noteIndex=0;startMusic();
+  }
+
+  function spawn(){
+    current = nextPiece || newPiece();
+    nextPiece = newPiece();
+    current.x = Math.floor(COLS/2) - Math.ceil(current.matrix[0].length/2);
+    current.y = 0;
+    if(collides(current,0,0)){
+      endGame();
+    }
+    drawNext();
+  }
+
+  function collides(piece, dx=0, dy=0, matrix=piece.matrix){
+    for(let y=0;y<matrix.length;y++){
+      for(let x=0;x<matrix[y].length;x++){
+        if(!matrix[y][x]) continue;
+        const nx = piece.x + x + dx;
+        const ny = piece.y + y + dy;
+        if(nx < 0 || nx >= COLS || ny >= ROWS) return true;
+        if(ny >= 0 && board[ny][nx]) return true;
+      }
+    }
+    return false;
+  }
+
+  function merge(){
+    current.matrix.forEach((row,y)=>{
+      row.forEach((v,x)=>{
+        if(v){
+          const by = current.y+y;
+          if(by>=0) board[by][current.x+x] = current.palette;
+        }
+      });
+    });
+  }
+
+  function clearLines(){
+    let cleared=0;
+    outer:
+    for(let y=ROWS-1;y>=0;y--){
+      for(let x=0;x<COLS;x++) if(!board[y][x]) continue outer;
+      board.splice(y,1);
+      board.unshift(Array(COLS).fill(null));
+      cleared++;
+      y++;
+    }
+    if(cleared){
+      lines += cleared;
+      const points=[0,120,320,600,1000][Math.min(cleared,4)] || cleared*300;
+      score += points*level;
+      level = 1 + Math.floor(lines/8);
+      updateUI();
+    }
+  }
+
+  function drop(){
+    if(paused || gameOver || !running || !current) return;
+    if(!collides(current,0,1)){
+      current.y++;
+    } else {
+      merge();
+      clearLines();
+      spawn();
+    }
+    dropCounter=0;
+  }
+
+  function softDrop(){
+    if(paused || gameOver || !running || !current) return;
+    if(!collides(current,0,1)){
+      current.y++;
+      score += 1;
+      updateUI();
+    } else drop();
+  }
+
+  function hardDrop(){
+    if(paused || gameOver || !running || !current) return;
+    let d=0;
+    while(!collides(current,0,1)){ current.y++; d++; }
+    score += d*2;
+    merge();
+    clearLines();
+    spawn();
+    updateUI();
+  }
+
+  function move(dx){
+    if(paused || gameOver || !running || !current) return;
+    if(!collides(current,dx,0)) current.x += dx;
+  }
+
+  function rotateMatrix(m){
+    return m[0].map((_,i)=>m.map(row=>row[i]).reverse());
+  }
+
+  function rotate(){
+    if(paused || gameOver || !running || !current) return;
+    const rotated = rotateMatrix(current.matrix);
+    const kicks=[0,-1,1,-2,2];
+    for(const k of kicks){
+      if(!collides(current,k,0,rotated)){
+        current.x += k;
+        current.matrix = rotated;
+        return;
+      }
+    }
+  }
+
+  function updateUI(){
+    document.getElementById('score').textContent = score;
+    document.getElementById('lines').textContent = lines;
+    document.getElementById('level').textContent = level;
+    if(score>best){
+      best=score;
+      localStorage.setItem('penguinPileBest',best);
+      document.getElementById('best').textContent=best;
+    }
+  }
+
+  function roundedRect(c,x,y,w,h,r){
+    c.beginPath();
+    c.roundRect(x,y,w,h,r);
+  }
+
+  function drawPenguin(c, px, py, size, p, alpha=1){
+    c.save(); c.globalAlpha=alpha; c.translate(px,py); c.scale(size/40,size/40);
+    function oval(x,y,rx,ry,color,angle=0){c.beginPath();c.ellipse(x,y,rx,ry,angle,0,Math.PI*2);c.fillStyle=color;c.fill();}
+    oval(20,37,15,2,'#aac8df');
+    function rect(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h);}
+    function poly(points,color){c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fillStyle=color;c.fill();}
+    if(p.character==='snowman'){
+      oval(20,27,13,10,'#d0e4ee');oval(20,26,12,10,'#fff');oval(20,13,9,9,'#fff');
+      rect(12,2,16,8,'#243348');rect(8,9,24,3,'#243348');rect(12,7,16,2,p.frosting);
+      oval(17,14,1.5,1.5,'#263344');oval(23,14,1.5,1.5,'#263344');poly([[20,16],[31,18],[20,19]],'#ef922f');
+      rect(10,21,20,3,p.frosting);rect(25,23,4,8,p.frosting);oval(20,28,1.6,1.6,'#263344');oval(20,33,1.6,1.6,'#263344');
+      c.restore();return;
+    }
+    if(p.character==='santa'){
+      oval(12,35,6,3,'#222b38');oval(28,35,6,3,'#222b38');oval(20,27,14,10,'#c9273e');
+      rect(7,28,26,4,'#242832');rect(17,27,6,6,'#f6c64d');rect(19,29,2,2,'#242832');
+      oval(20,15,11,10,'#ffd1ad');oval(20,20,11,7,'#fff');oval(20,16,3,2,'#ee9a83');
+      oval(16,13,1.4,1.5,'#242832');oval(24,13,1.4,1.5,'#242832');
+      poly([[8,10],[13,2],[24,1],[34,10]],'#d52e42');rect(8,8,24,4,'#fff');oval(34,10,4,4,'#fff');
+      c.restore();return;
+    }
+    if(p.character==='jack'){
+      poly([[12,21],[28,21],[33,36],[7,36]],'#202331');
+      for(let i=11;i<=29;i+=4){c.strokeStyle='#b8c3ce';c.lineWidth=.7;c.beginPath();c.moveTo(20+(i-20)*.6,22);c.lineTo(i,36);c.stroke();}
+      poly([[16,21],[24,21],[20,33]],'#fff');poly([[20,24],[8,19],[12,26],[20,25],[28,26],[32,19]],'#151923');
+      oval(20,12,12,11,'#fdfcf5');oval(15,11,3.8,4.5,'#202331',-.2);oval(25,11,3.8,4.5,'#202331',.2);
+      oval(19,15,.8,1.2,'#202331');oval(21,15,.8,1.2,'#202331');c.strokeStyle='#202331';c.lineWidth=1;c.beginPath();c.moveTo(12,17);c.quadraticCurveTo(20,24,28,17);c.stroke();for(let i=14;i<=26;i+=3){c.beginPath();c.moveTo(i,18);c.lineTo(i,21);c.stroke();}
+      c.restore();return;
+    }
+    oval(12,34,7,3,'#f4a63c'); oval(28,34,7,3,'#f4a63c');
+    oval(7,23,4,10,p.cake,.35); oval(33,23,4,10,p.cake,-.35);
+    oval(20,19,14,17,p.cake); oval(20,24,10,11,'#fffdf5');
+    oval(15,12,6,7,'#fffdf5'); oval(25,12,6,7,'#fffdf5');
+    oval(16,12,1.7,2.2,'#152535'); oval(24,12,1.7,2.2,'#152535');
+    oval(20,17,4,2.5,'#f4a63c');
+    c.fillStyle=p.frosting;c.fillRect(9,20,22,4);c.fillRect(25,23,5,9);
+    c.restore();
+  }
+  const flakes=Array.from({length:65},()=>({x:Math.random()*400,y:Math.random()*720,r:1+Math.random()*2,v:.3+Math.random()*.8}));
+  function drawBoard(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+    const g=ctx.createLinearGradient(0,0,0,canvas.height);
+    g.addColorStop(0,'#a8d3ec');
+    g.addColorStop(1,'#f4fbff');
+    ctx.fillStyle=g;
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    ctx.fillStyle='#d9edf8'; ctx.beginPath();ctx.moveTo(0,350);ctx.lineTo(100,160);ctx.lineTo(210,350);ctx.lineTo(320,130);ctx.lineTo(400,300);ctx.lineTo(400,720);ctx.lineTo(0,720);ctx.fill();
+    for(const f of flakes){f.y=(f.y+f.v)%720;ctx.beginPath();ctx.arc(f.x,f.y,f.r,0,Math.PI*2);ctx.fillStyle='rgba(255,255,255,.85)';ctx.fill();}
+    // ice grid
+    ctx.strokeStyle='rgba(104,70,88,.08)';
+    ctx.lineWidth=1;
+    for(let x=0;x<=COLS;x++){
+      ctx.beginPath();ctx.moveTo(x*CELL,0);ctx.lineTo(x*CELL,ROWS*CELL);ctx.stroke();
+    }
+    for(let y=0;y<=ROWS;y++){
+      ctx.beginPath();ctx.moveTo(0,y*CELL);ctx.lineTo(COLS*CELL,y*CELL);ctx.stroke();
+    }
+
+    // settled cakes
+    for(let y=0;y<ROWS;y++){
+      for(let x=0;x<COLS;x++){
+        if(board[y][x]) drawPenguin(ctx,x*CELL,y*CELL,CELL,board[y][x]);
+      }
+    }
+
+    // ghost piece
+    if(current && !gameOver){
+      let gy=current.y;
+      while(!collides({...current,y:gy},0,1)) gy++;
+      current.matrix.forEach((row,y)=>row.forEach((v,x)=>{
+        if(v && gy+y>=0) drawPenguin(ctx,(current.x+x)*CELL,(gy+y)*CELL,CELL,current.palette,.18);
+      }));
+    }
+
+    // active piece
+    if(current && !gameOver){
+      current.matrix.forEach((row,y)=>row.forEach((v,x)=>{
+        if(v && current.y+y>=0) drawPenguin(ctx,(current.x+x)*CELL,(current.y+y)*CELL,CELL,current.palette);
+      }));
+    }
+  }
+
+  function drawNext(){
+    nctx.clearRect(0,0,nextCanvas.width,nextCanvas.height);
+    if(!nextPiece) return;
+    const m=nextPiece.matrix, s=27;
+    const w=m[0].length*s, h=m.length*s;
+    const ox=(nextCanvas.width-w)/2, oy=(nextCanvas.height-h)/2;
+    m.forEach((row,y)=>row.forEach((v,x)=>{
+      if(v) drawPenguin(nctx,ox+x*s,oy+y*s,s,nextPiece.palette);
+    }));
+  }
+
+  function endGame(){
+    gameOver=true;
+    running=false;
+    stopMusic();songLabel.textContent="Game over";
+    updateUI();
+    showOverlay('Snowbank Full!','The characters reached the top. Final score: '+score+'.');
+    document.getElementById('overlayBtn').textContent='Play Again';
+  }
+
+  function showOverlay(title,text){
+    document.getElementById('overlayTitle').textContent=title;
+    document.getElementById('overlayText').textContent=text;
+    document.getElementById('overlay').classList.add('show');
+  }
+  function hideOverlay(){ document.getElementById('overlay').classList.remove('show'); }
+
+  function togglePause(){
+    if(gameOver || !running) return;
+    paused=!paused;
+    if(paused){stopMusic();songLabel.textContent="Music paused";}else startMusic();
+    if(paused){showOverlay('Paused','Your holiday characters are chilling.');document.getElementById('overlayBtn').textContent='Resume';}
+    else hideOverlay();
+    document.getElementById('pause').textContent=paused?'▶ Resume':'Ⅱ Pause';
+  }
+
+  function loop(time=0){
+    lastTime=time;
+    // Mouse-control mode: pieces stay at the top until the player presses Space.
+    drawBoard();
+    requestAnimationFrame(loop);
+  }
+
+  function movePieceToMouse(clientX){
+    if(paused || gameOver || !running || !current) return;
+    const rect = canvas.getBoundingClientRect();
+    if(clientX < rect.left || clientX > rect.right) return;
+    mouseActive = true;
+    const border = parseFloat(getComputedStyle(canvas).borderLeftWidth);
+    const scaleX = canvas.width / (rect.width - 2 * border);
+    const px = (clientX - rect.left - border) * scaleX;
+    const mouseCol = Math.floor(px / CELL);
+    const targetX = mouseCol - Math.floor(current.matrix[0].length / 2);
+    const maxX = COLS - current.matrix[0].length;
+    const clampedX = Math.max(0, Math.min(maxX, targetX));
+
+    // Move toward the requested column one cell at a time so settled cake still blocks movement.
+    while(current.x < clampedX && !collides(current,1,0)) current.x++;
+    while(current.x > clampedX && !collides(current,-1,0)) current.x--;
+  }
+
+  canvas.addEventListener('mousemove', e => movePieceToMouse(e.clientX));
+  canvas.addEventListener('pointermove', e => {
+    if(e.pointerType !== 'mouse') movePieceToMouse(e.clientX);
+  });
+  canvas.addEventListener('click', e => {
+    if(!running || paused || gameOver) return;
+    e.preventDefault();
+    rotate();
+    movePieceToMouse(e.clientX);
+  });
+
+  window.addEventListener('keydown',e=>{
+    if(['ArrowLeft','ArrowRight','ArrowUp',' ','KeyZ','KeyP'].includes(e.code)) e.preventDefault();
+    if(e.code==='ArrowLeft') move(-1);
+    if(e.code==='ArrowRight') move(1);
+    if(e.code==='ArrowUp' || e.code==='KeyZ') rotate();
+    if(e.code==='Space') hardDrop();
+    if(e.code==='KeyP') togglePause();
+  });
+
+  document.getElementById('left').onclick=()=>move(-1);
+  document.getElementById('right').onclick=()=>move(1);
+  document.getElementById('rotate').onclick=rotate;
+  document.getElementById('down').onclick=()=>{};
+  document.getElementById('drop').onclick=hardDrop;
+  document.getElementById('pause').onclick=togglePause;
+  document.getElementById('restart').onclick=reset;
+  document.getElementById('overlayBtn').onclick=()=>paused?togglePause():reset();
+
+  showOverlay('Penguin Pile','Move each holiday group with your mouse, click to rotate, then press Space to drop it.');
+  document.getElementById('overlayBtn').textContent='Start Playing';
+  drawBoard();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
